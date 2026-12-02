@@ -93,9 +93,10 @@ def run(target_date: str | None = None) -> dict:
         )
         results["rtb_app"] = app_data
         results["rtb_web"] = web_data
-        if not app_data:
+        # None = 조회 실패(오류). 빈 목록/0 값은 "데이터 없음(운영 안 함)"이라 오류로 보지 않음.
+        if app_data is None:
             results["errors"].append("RTB_APP 데이터 없음")
-        if not web_data:
+        if web_data is None:
             results["errors"].append("RTB_WEB 데이터 없음")
     except Exception as e:
         logger.error(f"RTB House 크롤링 실패: {e}")
