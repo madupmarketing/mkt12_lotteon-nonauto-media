@@ -54,6 +54,7 @@ jobs:
         run: firefox --version
 
       - name: 크롤링 및 Sheets 업로드 실행
+        id: crawl
         env:
           TARGET_DATE: ${{ github.event.inputs.target_date }}
           DATE_FROM: ${{ github.event.inputs.date_from }}
@@ -64,6 +65,7 @@ jobs:
           BUZZVIL_EMAIL:     ${{ secrets.BUZZVIL_EMAIL }}
           BUZZVIL_PASSWORD:  ${{ secrets.BUZZVIL_PASSWORD }}
           GOOGLE_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_SERVICE_ACCOUNT }}
+          BUZZVIL_API_KEY:   ${{ secrets.BUZZVIL_API_KEY }}
         run: python main.py
 
       - name: 디버그 스크린샷 업로드
@@ -80,7 +82,13 @@ jobs:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
           GAS_RERUN_URL: ${{ vars.GAS_RERUN_URL }}
           JOB_STATUS: ${{ job.status }}
+          ALREADY_UPLOADED: ${{ steps.crawl.outputs.already_uploaded }}
+          SKIP_TARGET_DATE: ${{ steps.crawl.outputs.target_date }}
         run: |
+          if [ "$ALREADY_UPLOADED" = "true" ]; then
+            curl -s -X POST "$SLACK_WEBHOOK_URL" -H 'Content-Type: application/json' -d "{\"text\": \":information_source: *[수기매체 자동화]* 이미 업로드되어 있습니다.\n대상 날짜: \`${SKIP_TARGET_DATE}\`\"}"
+            exit 0
+          fi
           if [ "$JOB_STATUS" = "success" ]; then
             ICON=":white_check_mark:"
             STATUS_TEXT="업로드 성공"
