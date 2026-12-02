@@ -19,3 +19,13 @@ def is_auto_run(event_name: str, target_date: str = "", date_from: str = "", dat
     if event_name == "workflow_dispatch":
         return not any(v.strip() for v in (target_date, date_from, date_to))
     return False
+
+
+def has_cost(item: dict | None) -> bool:
+    """광고비(cost)가 0보다 큰 항목인지. 0/None/빈 값이면 False (행을 만들지 않는 기준)."""
+    if not item:
+        return False
+    try:
+        return float(item.get("cost") or 0) > 0
+    except (TypeError, ValueError):
+        return False
