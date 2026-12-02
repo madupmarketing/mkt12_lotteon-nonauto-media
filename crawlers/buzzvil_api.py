@@ -19,7 +19,8 @@ TIMEOUT_SEC = 30
 
 
 def get_api_key() -> str | None:
-    key = os.environ.get("BUZZVIL_API_KEY", "").strip()
+    # 시크릿 등록 방식에 따라 앞쪽에 BOM(\ufeff)이나 개행이 붙을 수 있어 함께 제거한다.
+    key = os.environ.get("BUZZVIL_API_KEY", "").strip("\ufeff \t\r\n")
     return key or None
 
 
