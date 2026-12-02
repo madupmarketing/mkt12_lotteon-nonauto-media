@@ -61,6 +61,12 @@ class HasCostTests(unittest.TestCase):
     def test_false_when_cost_not_numeric(self):
         self.assertFalse(has_cost({"cost": "n/a"}))
 
+    def test_min_cost_threshold(self):
+        self.assertFalse(has_cost({"cost": 999}, min_cost=1000))
+        self.assertTrue(has_cost({"cost": 1000}, min_cost=1000))
+        self.assertTrue(has_cost({"cost": 554177}, min_cost=1000))
+        self.assertFalse(has_cost({"cost": 451}, min_cost=1000))
+
 
 if __name__ == "__main__":
     unittest.main()
