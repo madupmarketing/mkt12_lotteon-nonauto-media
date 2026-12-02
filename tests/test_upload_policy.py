@@ -1,6 +1,6 @@
 import unittest
 
-from utils.upload_policy import already_uploaded, is_auto_run, should_upload
+from utils.upload_policy import already_uploaded, has_cost, is_auto_run, should_upload
 
 
 class UploadPolicyTests(unittest.TestCase):
@@ -44,6 +44,22 @@ class IsAutoRunTests(unittest.TestCase):
     def test_other_events_are_not_auto(self):
         self.assertFalse(is_auto_run("push"))
         self.assertFalse(is_auto_run(""))
+
+
+class HasCostTests(unittest.TestCase):
+    def test_true_when_cost_positive(self):
+        self.assertTrue(has_cost({"cost": 554177}))
+        self.assertTrue(has_cost({"cost": "1200"}))
+
+    def test_false_when_cost_zero_or_missing(self):
+        self.assertFalse(has_cost({"cost": 0}))
+        self.assertFalse(has_cost({"cost": None}))
+        self.assertFalse(has_cost({"imps": 100}))
+        self.assertFalse(has_cost({}))
+        self.assertFalse(has_cost(None))
+
+    def test_false_when_cost_not_numeric(self):
+        self.assertFalse(has_cost({"cost": "n/a"}))
 
 
 if __name__ == "__main__":
