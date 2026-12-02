@@ -21,11 +21,11 @@ def is_auto_run(event_name: str, target_date: str = "", date_from: str = "", dat
     return False
 
 
-def has_cost(item: dict | None) -> bool:
-    """광고비(cost)가 0보다 큰 항목인지. 0/None/빈 값이면 False (행을 만들지 않는 기준)."""
+def has_cost(item: dict | None, min_cost: float = 1) -> bool:
+    """광고비(cost)가 min_cost 이상인 항목인지. 0/None/빈 값/min_cost 미만이면 False (행을 만들지 않는 기준)."""
     if not item:
         return False
     try:
-        return float(item.get("cost") or 0) > 0
+        return float(item.get("cost") or 0) >= min_cost
     except (TypeError, ValueError):
         return False
