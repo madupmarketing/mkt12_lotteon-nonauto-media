@@ -13,6 +13,23 @@ REPORT = {
 }
 
 
+class GetApiKeyTests(unittest.TestCase):
+    def test_strips_bom_and_whitespace(self):
+        with patch.dict(os.environ, {"BUZZVIL_API_KEY": "\ufeffabc123\r\n"}):
+            self.assertEqual(buzzvil_api.get_api_key(), "abc123")
+
+    def test_none_when_missing_or_blank(self):
+        with patch.dict(os.environ, {"BUZZVIL_API_KEY": " \ufeff \n"}):
+            self.assertIsNone(buzzvil_api.get_api_key())
+        env = {k: v for k, v in os.environ.items() if k != "BUZZVIL_API_KEY"}
+        with patch.dict(os.environ, env, clear=True):
+            self.assertIsNone(buzzvil_api.get_api_key())
+
+    def test_header_is_latin1_safe_after_cleanup(self):
+        with patch.dict(os.environ, {"BUZZVIL_API_KEY": "\ufeffabc123"}):
+            ("Token " + buzzvil_api.get_api_key()).encode("latin-1")  # 예외가 나면 실패
+
+
 class ParseDailyTests(unittest.TestCase):
     def test_picks_target_date_row(self):
         self.assertEqual(
