@@ -14,6 +14,7 @@ import gspread
 from google.oauth2.service_account import Credentials
 
 from utils.dates import get_target_date
+from utils.upload_policy import has_cost
 
 logger = logging.getLogger(__name__)
 
@@ -104,7 +105,9 @@ def _build_rows(yesterday: str, dynamic_config: dict,
                 rtb_app: list[dict] | None, rtb_web: dict | None,
                 buzzvil: list[dict] | None) -> list[list]:
     """
-    행을 구성. RTB_APP/버즈빌은 캠페인 수만큼 행이 생김(조회 실패/데이터 없음 시 1행으로 폴백).
+    행을 구성. RTB_APP/버즈빌은 캠페인 수만큼 행이 생김.
+    RTB_APP/RTB_WEB은 광고비가 0이면 행을 만들지 않음(운영 안 함/데이터 없음/조회 실패 모두 해당).
+    버즈빌은 조회 실패/데이터 없음 시 1행으로 폴백.
     컬럼 순서: 날짜 | 매체구분 | 미디어 | 디바이스 | 소재명 | 노출 | 클릭 | 비용
     """
     mobile_cost = round(float(dynamic_config.get("bsa_mobile_cost", 920000)), 2)
@@ -117,9 +120,13 @@ def _build_rows(yesterday: str, dynamic_config: dict,
         [yesterday, item["campaign_label"], item.get("media_type", "RT"), "없음", item["material"],
          item.get("imps", 0), item.get("clicks", 0), item.get("cost", 0)]
         for item in (rtb_app or [])
+        if has_cost(item)
     ]
-    if not rtb_app_rows:
-        rtb_app_rows = [[yesterday, "RTB_APP", "RT", "없음", "없음", 0, 0, 0]]
+
+    rtb_web_rows = []
+    if has_cost(rtb_web):
+        rtb_web_rows = [[yesterday, "RTB_WEB", "RT", "없음", "없음",
+                         safe(rtb_web, "imps"), safe(rtb_web, "clicks"), safe(rtb_web, "cost")]]
 
     buzzvil_rows = [
         [yesterday, item["campaign_label"], "RT", "없음", item["material"],
@@ -134,11 +141,10 @@ def _build_rows(yesterday: str, dynamic_config: dict,
         [yesterday, "BSA", "BSA", "Mobile", "홈링크.링크", 0, 0, mobile_cost],
         # BSA PC
         [yesterday, "BSA", "BSA", "PC",     "홈링크.링크", 0, 0, pc_cost],
-        # RTB APP (캠페인별 1개 이상)
+        # RTB APP (캠페인별, 광고비 있는 것만)
         *rtb_app_rows,
-        # RTB WEB
-        [yesterday, "RTB_WEB", "RT", "없음", "없음",
-         safe(rtb_web, "imps"), safe(rtb_web, "clicks"), safe(rtb_web, "cost")],
+        # RTB WEB (광고비 있을 때만)
+        *rtb_web_rows,
         # 버즈빌 (캠페인별 1개 이상)
         *buzzvil_rows,
         # 에피어 (고정값 — 노출/클릭/비용은 공란)
