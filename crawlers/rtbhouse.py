@@ -86,8 +86,9 @@ def fetch_campaign_day_rows(advertiser_hash: str, target_date: str, campaign_map
     logger.info(f"[RTB {label} 캠페인별] API 응답 행 수: {len(rows)}")
 
     if not rows:
+        # API는 정상 응답했지만 비어 있음(운영 안 함 등) → 오류가 아니라 "데이터 없음"(빈 목록)
         logger.warning(f"[RTB {label} 캠페인별] {target_date} 데이터 없음")
-        return None
+        return []
 
     results = []
     for r in rows:
@@ -143,8 +144,9 @@ def fetch_day_totals(advertiser_hash: str, target_date: str, label: str) -> dict
         logger.info(f"[RTB {label}] API 응답 행 수: {len(rows)}")
 
         if not rows:
+            # API는 정상 응답했지만 비어 있음(운영 안 함 등) → 오류가 아니라 0 값
             logger.warning(f"[RTB {label}] {target_date} 데이터 없음")
-            return None
+            return {"imps": 0, "clicks": 0, "cost": 0}
 
         imps   = sum(int(float(r.get("impsCount",      0) or 0)) for r in rows)
         clicks = sum(int(float(r.get("clicksCount",    0) or 0)) for r in rows)
