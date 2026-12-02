@@ -18,6 +18,9 @@ from utils.upload_policy import has_cost
 
 logger = logging.getLogger(__name__)
 
+# RTB House는 광고비가 이 금액 미만이면 시트에 행을 만들지 않는다(운영 안 함/잔여 집행분 제외).
+RTB_MIN_COST = 1000
+
 SCOPES = [
     "https://www.googleapis.com/auth/spreadsheets",
     "https://www.googleapis.com/auth/drive",
@@ -106,7 +109,7 @@ def _build_rows(yesterday: str, dynamic_config: dict,
                 buzzvil: list[dict] | None) -> list[list]:
     """
     행을 구성. RTB_APP/버즈빌은 캠페인 수만큼 행이 생김.
-    RTB_APP/RTB_WEB은 광고비가 0이면 행을 만들지 않음(운영 안 함/데이터 없음/조회 실패 모두 해당).
+    RTB_APP/RTB_WEB은 광고비가 RTB_MIN_COST(1,000원) 미만이면 행을 만들지 않음(운영 안 함/데이터 없음/조회 실패 포함).
     버즈빌은 조회 실패/데이터 없음 시 1행으로 폴백.
     컬럼 순서: 날짜 | 매체구분 | 미디어 | 디바이스 | 소재명 | 노출 | 클릭 | 비용
     """
@@ -120,11 +123,11 @@ def _build_rows(yesterday: str, dynamic_config: dict,
         [yesterday, item["campaign_label"], item.get("media_type", "RT"), "없음", item["material"],
          item.get("imps", 0), item.get("clicks", 0), item.get("cost", 0)]
         for item in (rtb_app or [])
-        if has_cost(item)
+        if has_cost(item, RTB_MIN_COST)
     ]
 
     rtb_web_rows = []
-    if has_cost(rtb_web):
+    if has_cost(rtb_web, RTB_MIN_COST):
         rtb_web_rows = [[yesterday, "RTB_WEB", "RT", "없음", "없음",
                          safe(rtb_web, "imps"), safe(rtb_web, "clicks"), safe(rtb_web, "cost")]]
 
