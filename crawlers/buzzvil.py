@@ -9,6 +9,7 @@ import time
 import logging
 from datetime import datetime
 
+from crawlers import buzzvil_api
 from crawlers.auth import assert_logged_in, require_env
 from utils.dates import get_target_date
 
@@ -260,6 +261,44 @@ def scrape(adgroup_id: str, target_date: str | None = None) -> dict | None:
         driver.quit()
 
 
+# 메인(RCPM) 광고그룹은 매월 새로 만들어진다(예: 롯데온_RCPM_ALL_2612). 설정의 광고그룹에서
+# 해당 날짜 데이터가 비어 있으면 이 이름 규칙으로 그 달 광고그룹을 찾아 다시 조회한다.
+MAIN_CAMPAIGN_LABEL = "버즈빌"
+MAIN_ADGROUP_NAME_PREFIX = "롯데온_RCPM_ALL_"
+
+
+def _scrape_campaigns_api(campaigns: list[dict], target_date: str, key: str) -> list[dict]:
+    """API 키로 수집(로그인/2차 인증 불필요). API 오류는 예외로 올려 호출 측이 폴백하게 한다."""
+    results = []
+    for c in campaigns:
+        adgroup_id = str(c.get("adgroup_id", "") or "").strip()
+        if not adgroup_id:
+            logger.info(f"[Buzzvil/API] '{c.get('campaign_label')}' adgroup_id 없음 → 건너뜀")
+            continue
+
+        data = None
+        if c.get("campaign_label") == MAIN_CAMPAIGN_LABEL:
+            # 월이 바뀌면 설정의 옛 광고그룹에 잔여 집행분(극소량)이 남아 "데이터 없음"으로 보이지 않을 수 있어,
+            # 해당 월 이름의 광고그룹을 먼저 조회한다.
+            month_id = buzzvil_api.find_adgroup_id(MAIN_ADGROUP_NAME_PREFIX, target_date, key)
+            if month_id and month_id != adgroup_id:
+                data = buzzvil_api.fetch_day(month_id, target_date, key)
+                if data is not None:
+                    logger.warning(
+                        f"[Buzzvil/API] 설정의 광고그룹 {adgroup_id} 대신 해당 월 광고그룹 {month_id} 사용 "
+                        f"(설정 시트의 buzzvil_adgroup_id 갱신 권장)"
+                    )
+        if data is None:
+            data = buzzvil_api.fetch_day(adgroup_id, target_date, key)
+
+        if data is None:
+            logger.warning(f"[Buzzvil/API] '{c.get('campaign_label')}'(adgroup {adgroup_id}) 데이터 없음")
+            continue
+        logger.info(f"[Buzzvil/API] {c.get('campaign_label')} 수집 완료 → {data}")
+        results.append({"campaign_label": c["campaign_label"], "material": c["material"], **data})
+    return results
+
+
 def scrape_campaigns(campaigns: list[dict], target_date: str | None = None) -> list[dict]:
     """
     여러 adgroup(캠페인)을 하나의 로그인 세션으로 순회 조회.
@@ -267,6 +306,16 @@ def scrape_campaigns(campaigns: list[dict], target_date: str | None = None) -> l
               adgroup_id가 빈 문자열이면 건너뜀(해당 월에 캠페인이 없는 경우).
     반환값: [{"campaign_label", "material", "imps", "clicks", "cost"}, ...] (조회 실패/데이터 없는 캠페인은 제외)
     """
+    target_date = target_date or get_target_date()
+
+    # API 키가 있으면 API 우선(대시보드 로그인의 2차 인증을 거치지 않음). 키가 없거나 API 오류면 브라우저로 폴백.
+    api_key = buzzvil_api.get_api_key()
+    if api_key:
+        try:
+            return _scrape_campaigns_api(campaigns, target_date, api_key)
+        except Exception as e:
+            logger.warning(f"[Buzzvil] API 수집 실패({e}) → 브라우저 로그인 방식으로 폴백")
+
     driver = build_driver()
     results = []
     try:
