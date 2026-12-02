@@ -1,9 +1,9 @@
 name: Daily Media Crawl
 
 on:
-  # 매일 오전 8시 KST (= 23:00 UTC 전날) - 실행주체 이관
+  # 매일 새벽 3시 17분 KST (= 18:17 UTC 전날). GitHub 스케줄은 수 시간 늦게 시작할 수 있어 앞당겨 둠
   schedule:
-    - cron: "0 23 * * *"
+    - cron: "17 18 * * *"
   # GitHub UI에서 수동 실행 가능
   workflow_dispatch:
     inputs:
