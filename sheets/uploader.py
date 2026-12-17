@@ -175,6 +175,19 @@ def _delete_rows_for_date(ws: gspread.Worksheet, target_date: str):
         ws.delete_rows(row_idx)
 
 
+# 비용(H열)은 소수점 둘째 자리까지 표시한다(예: 863,333.33 / 300,214.00).
+COST_COLUMN_RANGE = "H2:H"
+COST_NUMBER_FORMAT = {"type": "NUMBER", "pattern": "#,##0.00"}
+
+
+def _apply_cost_format(ws: gspread.Worksheet):
+    """업로드 후 비용 열에 소수점 2자리 서식을 적용. 서식 실패가 업로드를 막지 않도록 경고만 남긴다."""
+    try:
+        ws.format(COST_COLUMN_RANGE, {"numberFormat": COST_NUMBER_FORMAT})
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"비용 열 서식 적용 실패(무시하고 계속): {e}")
+
+
 def append_daily_rows(spreadsheet_id: str, data_sheet_name: str, config_sheet_name: str,
                       rtb_app: list[dict] | None, rtb_web: dict | None, buzzvil: list[dict] | None,
                       target_date: str | None = None):
@@ -194,6 +207,7 @@ def append_daily_rows(spreadsheet_id: str, data_sheet_name: str, config_sheet_na
     data_ws = spreadsheet.worksheet(data_sheet_name)
     _delete_rows_for_date(data_ws, target_date)
     data_ws.append_rows(rows, value_input_option="USER_ENTERED")
+    _apply_cost_format(data_ws)
 
     logger.info(f"업로드 완료: {len(rows)}개 행 추가 (날짜: {target_date})")
     return rows
